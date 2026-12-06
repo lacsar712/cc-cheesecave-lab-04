@@ -129,6 +129,103 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             return json_bytes({"error": "未登录"}, 401) + (None, None, None)
         return json_bytes(gate.board()) + (None, None, None)
 
+    # ---- 成熟采样样链门闩（显式路由，先于通用 /api/{slug} 匹配）----
+    if method == "GET" and path == "/api/ripenings/samples":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import ripenings_svc
+        return json_bytes({"items": ripenings_svc.list_current_samples(),
+                           "stats": ripenings_svc.sample_stats()}) + (None, None, None)
+    if method == "POST" and path == "/api/ripenings/samples":
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return json_bytes({"error": str(e)}, 403) + (None, None, None)
+        from services import ripenings_svc
+        try:
+            item = ripenings_svc.take_sample(body or {}, u["username"])
+        except ValueError as e:
+            return json_bytes({"error": str(e)}, 400) + (None, None, None)
+        return json_bytes({"item": item}) + (None, None, None)
+    if method == "GET" and path.startswith("/api/ripenings/samples/") and path.endswith("/chain"):
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        ripen_no = path[len("/api/ripenings/samples/"):-len("/chain")]
+        from services import ripenings_svc
+        return json_bytes(ripenings_svc.read_sample_chain(ripen_no)) + (None, None, None)
+    if method == "GET" and path.startswith("/api/ripenings/samples/") and path.endswith("/reconcile"):
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        ripen_no = path[len("/api/ripenings/samples/"):-len("/reconcile")]
+        from services.sample_chain import reconcile
+        return json_bytes(reconcile(ripen_no)) + (None, None, None)
+    if method == "GET" and path.startswith("/api/ripenings/samples/"):
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        try:
+            sample_id = int(path.rsplit("/", 1)[-1])
+        except ValueError:
+            return json_bytes({"error": "bad id"}, 400) + (None, None, None)
+        from services import ripenings_svc
+        item = ripenings_svc.get_sample(sample_id)
+        if item is None:
+            return json_bytes({"error": "采样记录不存在"}, 404) + (None, None, None)
+        return json_bytes({"item": item}) + (None, None, None)
+    if method == "POST" and path.startswith("/api/ripenings/samples/") and path.endswith("/seal"):
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return json_bytes({"error": str(e)}, 403) + (None, None, None)
+        try:
+            sample_id = int(path.split("/")[-2])
+        except ValueError:
+            return json_bytes({"error": "bad id"}, 400) + (None, None, None)
+        from services import ripenings_svc
+        try:
+            item = ripenings_svc.seal_sample(sample_id, str((body or {}).get("reason") or ""), u["username"])
+        except ValueError as e:
+            return json_bytes({"error": str(e)}, 400) + (None, None, None)
+        return json_bytes({"item": item}) + (None, None, None)
+    if method == "POST" and path.startswith("/api/ripenings/samples/") and path.endswith("/amend"):
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return json_bytes({"error": str(e)}, 403) + (None, None, None)
+        try:
+            sample_id = int(path.split("/")[-2])
+        except ValueError:
+            return json_bytes({"error": "bad id"}, 400) + (None, None, None)
+        from services import ripenings_svc
+        try:
+            item = ripenings_svc.amend_sample(sample_id, body or {}, u["username"])
+        except ValueError as e:
+            return json_bytes({"error": str(e)}, 400) + (None, None, None)
+        return json_bytes({"item": item}) + (None, None, None)
+    if method == "GET" and path.startswith("/api/racks/sample-readiness"):
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import racks_svc
+        ripen_no = req.query.get("ripen_no") or ""
+        return json_bytes(racks_svc.sample_readiness(ripen_no)) + (None, None, None)
+    if method == "GET" and path.startswith("/api/crates/sample-badge"):
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import crates_svc
+        ripen_no = req.query.get("ripen_no") or ""
+        return json_bytes(crates_svc.sample_badge(ripen_no)) + (None, None, None)
+
     from services import API_MAP
     for slug, modname in API_MAP.items():
         base = f"/api/{slug}"

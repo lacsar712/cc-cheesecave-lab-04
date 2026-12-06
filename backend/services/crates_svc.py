@@ -33,6 +33,14 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
 
+    # 门闩：木箱签发必须挂在链齐且当前样已封档只读的样链上；半修/断链/可写态一律拒签
+    from services.sample_chain import read_chain
+    chain = read_chain(str(data.get("ripen_no")))
+    if not chain["chain_ok"]:
+        raise ValueError("样链未齐（" + "；".join(chain["reasons"]) + "），木箱签发拒绝")
+    if not chain["head_sealed"]:
+        raise ValueError("当前样仍为可写态（未封档只读），木箱签发拒绝")
+
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or data.get("actor") or "system"
@@ -99,6 +107,25 @@ def page_bundle() -> dict[str, Any]:
         "summary": summarize(),
         "note": "出窖封箱写口只服务本工序；下游可读须走 cave_gate 联读。",
         "key_field": "crate_no",
+    }
+
+
+def sample_badge(ripen_no: str) -> dict[str, Any]:
+    """木箱签发页的新样徽：有无新样看 head，能不能签看 chain_ok+封档，二者不许混刷。"""
+    from services.sample_chain import read_chain
+    chain = read_chain(ripen_no)
+    can_sign = chain["chain_ok"] and chain["head_sealed"]
+    reasons = list(chain["reasons"])
+    if chain["head_id"] is not None and not chain["head_sealed"]:
+        reasons.append("当前样未封档只读，不可签发")
+    return {
+        "ripen_no": ripen_no,
+        "has_new_sample": chain["head_id"] is not None,
+        "head_id": chain["head_id"],
+        "head_sealed": chain["head_sealed"],
+        "chain_ok": chain["chain_ok"],
+        "can_sign": can_sign,
+        "reasons": reasons,
     }
 
 

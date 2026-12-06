@@ -31,6 +31,27 @@
       </form>
     </section>
     <section class="card">
+      <h2>成熟采样（前次未封则新样不落）</h2>
+      <p class="muted">列表只见可改当前样；封档样只读，封档拒因见详情。</p>
+      <div id="sample-table"></div>
+      <form id="sample-form" class="grid-form" data-write-only>
+        <label>ripen_no<input name="ripen_no" type="text" required /></label>
+        <label>ph<input name="ph" type="number" step="0.01" required /></label>
+        <label>note<input name="note" type="text" /></label>
+        <button type="submit" data-write-only>采样</button>
+      </form>
+      <form id="seal-form" class="grid-form" data-write-only>
+        <label>样id<input name="sample_id" type="number" required /></label>
+        <label>封档原因/拒因<input name="reason" type="text" required /></label>
+        <button type="submit" data-write-only>封档只读</button>
+      </form>
+      <div class="row">
+        <label>查样链（ripen_no）<input id="chain-ref" placeholder="成熟批号" /></label>
+        <button type="button" id="btn-chain">看样链详情/复核</button>
+      </div>
+      <div id="chain-box" class="muted"></div>
+    </section>
+    <section class="card">
       <h2>工序汇总</h2>
       <pre id="summary-box" class="mono"></pre>
     </section>

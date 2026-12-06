@@ -102,6 +102,19 @@ def page_bundle() -> dict[str, Any]:
     }
 
 
+def sample_readiness(ripen_no: str) -> dict[str, Any]:
+    """窖位上架读样链：直接读共享封档集合，链不齐只亮红，绝不本地刷绿。"""
+    from services.sample_chain import read_chain
+    chain = read_chain(ripen_no)
+    return {
+        "ripen_no": ripen_no,
+        "chain_ok": chain["chain_ok"],
+        "head_id": chain["head_id"],
+        "sample_count": len(chain["samples"]),
+        "reasons": chain["reasons"],
+    }
+
+
 def cheesecave_check_01() -> str:
     """值班核对 1：上架入窖与邻工序对照，防止同皮填槽。"""
     s = summarize()

@@ -86,6 +86,31 @@ window.CC = {
     el.innerHTML = "<table><thead><tr>" + keys.map(k => `<th>${k}</th>`).join("") + "</tr></thead><tbody>" +
       rows.map(r => "<tr>" + keys.map(k => `<td>${r[k] ?? ""}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
   },
+  // 样链徽标：链齐绿、断链/半修/缺凭证红；has_new 只决定有没有“新样”角标，不参与绿判
+  sampleBadgeHtml(badge) {
+    const cls = badge.chain_ok ? "ok" : "warn";
+    const mark = badge.has_new_sample ? '<span class="chip ok">新样</span>' : '<span class="chip">无样</span>';
+    const why = (!badge.chain_ok && badge.reasons && badge.reasons.length)
+      ? ` <span class="muted">${badge.reasons.join("；")}</span>` : "";
+    return `<span class="chip ${cls}">样链：${badge.chain_ok ? "链齐" : "断链"}</span> ${mark}${why}`;
+  },
+  renderSampleChain(el, chain) {
+    if (!el || !chain) return;
+    const head = `<div>${this.sampleBadgeHtml({
+      chain_ok: chain.chain_ok, has_new_sample: !!chain.head_id, reasons: chain.reasons
+    })}</div>`;
+    const rows = (chain.samples || []).map(s =>
+      `<tr><td>${s.seq}</td><td>${s.id}</td><td>${s.prev_id ?? "—"}</td><td>${s.ph}</td>` +
+      `<td>${s.sealed ? '<span class="chip ok">已封只读</span>' : '<span class="chip warn">可写当前样</span>'}</td>` +
+      `<td class="muted">${s.seal_reason ?? ""}</td></tr>`).join("");
+    const rejects = (chain.reject_reasons || []).map(r => `<li class="muted">${r}</li>`).join("");
+    const seals = (chain.seal_reasons || []).map(r => `<li class="muted">${r}</li>`).join("");
+    el.innerHTML = head +
+      '<table><thead><tr><th>seq</th><th>样id</th><th>前环</th><th>ph</th><th>态</th><th>封档因</th></tr></thead><tbody>' +
+      rows + "</tbody></table>" +
+      (seals ? `<p class="muted">封档记录：</p><ul>${seals}</ul>` : "") +
+      (rejects ? `<p class="muted">采样驳回（拒因）：</p><ul>${rejects}</ul>` : "");
+  },
   flash(msg, err) {
     const bar = document.getElementById("flash-bar");
     if (!bar) { alert(msg); return; }

@@ -97,6 +97,36 @@ CREATE TABLE IF NOT EXISTS crate_seal(
   created_at TEXT,
   updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS ripen_sample(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ripen_no TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  prev_id INTEGER,
+  ph REAL NOT NULL,
+  note TEXT,
+  sealed INTEGER NOT NULL DEFAULT 0,
+  seal_reason TEXT,
+  actor TEXT,
+  created_at TEXT,
+  updated_at TEXT,
+  UNIQUE(ripen_no, seq)
+);
+-- 门闩兜底：同一成熟批至多一条可写（未封档）样
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ripen_sample_open
+  ON ripen_sample(ripen_no) WHERE sealed=0;
+CREATE TABLE IF NOT EXISTS sample_ledger(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ripen_no TEXT NOT NULL,
+  sample_id INTEGER,
+  prev_id INTEGER,
+  seq INTEGER,
+  event TEXT NOT NULL,
+  voucher TEXT NOT NULL,
+  detail TEXT,
+  actor TEXT,
+  created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_sample_ledger_ripen ON sample_ledger(ripen_no);
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT UNIQUE NOT NULL,
@@ -116,8 +146,9 @@ def now_iso() -> str:
 
 def connect() -> sqlite3.Connection:
     DATA.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=5000")
     return conn
 
 

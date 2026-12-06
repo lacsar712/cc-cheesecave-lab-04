@@ -31,6 +31,16 @@
         CC.renderReadiness(document.getElementById("readiness-box"), out.readiness);
       } catch (ex) { CC.flash(ex, true); }
     };
+    document.getElementById("btn-samp").onclick = async () => {
+      try {
+        const ref = document.getElementById("samp-ref").value.trim();
+        if (!ref) throw new Error("先填 ripen_no");
+        const ready = await CC.get("/api/racks/sample-readiness?ripen_no=" + encodeURIComponent(ref));
+        document.getElementById("samp-box").innerHTML = CC.sampleBadgeHtml({
+          chain_ok: ready.chain_ok, has_new_sample: ready.head_id != null, reasons: ready.reasons
+        });
+      } catch (ex) { CC.flash(ex, true); }
+    };
   }
   function start() {
     bind();

@@ -31,6 +31,14 @@
         CC.renderReadiness(document.getElementById("readiness-box"), out.readiness);
       } catch (ex) { CC.flash(ex, true); }
     };
+    document.getElementById("btn-badge").onclick = async () => {
+      try {
+        const ref = document.getElementById("badge-ref").value.trim();
+        if (!ref) throw new Error("先填 ripen_no");
+        const badge = await CC.get("/api/crates/sample-badge?ripen_no=" + encodeURIComponent(ref));
+        document.getElementById("badge-box").innerHTML = CC.sampleBadgeHtml(badge);
+      } catch (ex) { CC.flash(ex, true); }
+    };
   }
   function start() {
     bind();

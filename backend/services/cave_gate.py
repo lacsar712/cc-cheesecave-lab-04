@@ -3,6 +3,16 @@
 from __future__ import annotations
 from typing import Any
 from db import connect
+from services.sample_chain import read_chain
+
+
+def _sample_chains(conn, ref: str) -> dict[str, dict[str, Any]]:
+    # 复核附页：每个成熟批号读同一根封档集合，现行/历史引用由 read_chain 分开
+    rows = conn.execute("SELECT DISTINCT ripen_no FROM ripen_judge ORDER BY ripen_no").fetchall()
+    nos = [r["ripen_no"] for r in rows]
+    if ref and ref not in nos:
+        nos.append(ref)
+    return {no: read_chain(no) for no in nos}
 
 
 def snapshot(ref: str = "") -> dict[str, Any]:
@@ -17,6 +27,7 @@ def snapshot(ref: str = "") -> dict[str, Any]:
         "ripenings": conn.execute("SELECT * FROM ripen_judge ORDER BY id DESC LIMIT 8").fetchall(),
         "crates": conn.execute("SELECT * FROM crate_seal ORDER BY id DESC LIMIT 8").fetchall(),
         }
+        sample_chains = _sample_chains(conn, ref)
     out = {k: [dict(r) for r in rows] for k, rows in packs.items()}
     checks = []
     for k, rows in out.items():
@@ -26,13 +37,21 @@ def snapshot(ref: str = "") -> dict[str, Any]:
             "ok": ok,
             "detail": ("已有记录" if ok else "尚无记录") + (f" · 引用={ref}" if ref else ""),
         })
+    # 样链门闩：逐批核链，断链/半修/缺凭证一律红，红因原样透传
+    for no, chain in sample_chains.items():
+        checks.append({
+            "title": f"sample_chain:{no}",
+            "ok": chain["chain_ok"],
+            "detail": "样链齐套" if chain["chain_ok"] else "样链异常：" + "；".join(chain["reasons"]),
+        })
     from services.rules import rules_bundle
     return {
         "ref": ref,
         "pages": out,
+        "sample_chains": sample_chains,
         "rules": rules_bundle(),
         "readiness": {
-            "summary_zh": "联读齐套概览（基线占位，功能题再钉门闩）",
+            "summary_zh": "联读齐套概览（含成熟样链封档核样）",
             "checks": checks,
         },
     }
